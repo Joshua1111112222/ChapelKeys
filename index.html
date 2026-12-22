@@ -93,7 +93,8 @@
       cursor: pointer;
     }
 
-    .chord-tap-target:active .chord-highlight-pill {
+    .chord-tap-target:active .chord-highlight-pill,
+    .chord-tap-target.is-active .chord-highlight-pill {
       opacity: 1;
     }
 
@@ -114,6 +115,14 @@
     id="scanFileInput"
     type="file"
     accept="image/*"
+    class="hidden"
+  />
+
+  <!-- Hidden file input for Audio Transcription / Play-Along -->
+  <input
+    id="audioFileInput"
+    type="file"
+    accept="audio/*"
     class="hidden"
   />
 
@@ -144,6 +153,17 @@
 
       <!-- Right Action Buttons -->
       <div class="flex items-center gap-1.5 shrink-0">
+        <!-- Audio / YouTube Transcribe -->
+        <button
+          id="openAudioModalBtn"
+          type="button"
+          title="Listen to audio or YouTube URL and transcribe chords"
+          class="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl text-xs font-bold bg-ivory dark:bg-slate-800 text-ink dark:text-slate-200 border border-stone-300/80 dark:border-slate-700 hover:bg-stone-200/70 transition"
+        >
+          <span>🎵</span>
+          <span class="hidden sm:inline">Audio</span>
+        </button>
+
         <!-- Scan Photo / Screenshot -->
         <button
           id="triggerScanBtn"
@@ -184,23 +204,42 @@
       </div>
     </div>
 
-    <!-- Secondary Slim Control Strip (Clef Mode + Install PWA) -->
-    <div class="w-full px-3 sm:px-5 py-1.5 bg-ivory/80 dark:bg-slate-900/80 border-t border-stone-200/80 dark:border-slate-800 flex items-center justify-between gap-2 text-xs">
-      <div class="inline-flex rounded-lg bg-stone-200/80 dark:bg-slate-800 p-0.5">
-        <button
-          type="button"
-          data-clef="grand"
-          class="clef-toggle-btn px-2.5 py-1 rounded-md text-[11px] font-bold bg-paper dark:bg-slate-700 text-ink dark:text-white shadow-sm transition"
-        >
-          Grand Staff (LH + RH)
-        </button>
-        <button
-          type="button"
-          data-clef="treble"
-          class="clef-toggle-btn px-2.5 py-1 rounded-md text-[11px] font-bold text-stone-600 dark:text-slate-400 transition"
-        >
-          Treble Only
-        </button>
+    <!-- Secondary Slim Control Strip (Clef Mode + Arrangement Mode + Install PWA) -->
+    <div class="w-full px-3 sm:px-5 py-1.5 bg-ivory/80 dark:bg-slate-900/80 border-t border-stone-200/80 dark:border-slate-800 flex items-center justify-between gap-2 text-xs flex-wrap">
+      <div class="flex items-center gap-1.5 flex-wrap">
+        <div class="inline-flex rounded-lg bg-stone-200/80 dark:bg-slate-800 p-0.5">
+          <button
+            type="button"
+            data-clef="grand"
+            class="clef-toggle-btn px-2.5 py-1 rounded-md text-[11px] font-bold bg-paper dark:bg-slate-700 text-ink dark:text-white shadow-sm transition"
+          >
+            Grand Staff (LH + RH)
+          </button>
+          <button
+            type="button"
+            data-clef="treble"
+            class="clef-toggle-btn px-2.5 py-1 rounded-md text-[11px] font-bold text-stone-600 dark:text-slate-400 transition"
+          >
+            Treble Only
+          </button>
+        </div>
+
+        <div class="inline-flex rounded-lg bg-stone-200/80 dark:bg-slate-800 p-0.5">
+          <button
+            type="button"
+            data-arrangement="chords"
+            class="arrangement-toggle-btn px-2.5 py-1 rounded-md text-[11px] font-bold bg-paper dark:bg-slate-700 text-ink dark:text-white shadow-sm transition"
+          >
+            Chords
+          </button>
+          <button
+            type="button"
+            data-arrangement="solo"
+            class="arrangement-toggle-btn px-2.5 py-1 rounded-md text-[11px] font-bold text-stone-600 dark:text-slate-400 transition"
+          >
+            Solo Piano
+          </button>
+        </div>
       </div>
 
       <button
@@ -221,7 +260,7 @@
     </div>
   </div>
 
-  <!-- Scanning Overlay Loader -->
+  <!-- Scanning / Transcribing Overlay Loader -->
   <div
     id="scanningOverlay"
     class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-5"
@@ -230,8 +269,8 @@
       <div class="w-12 h-12 mx-auto rounded-2xl bg-indigo-600 text-white flex items-center justify-center text-2xl font-serif scanning-pulse">
         𝄞
       </div>
-      <h3 class="font-bold text-base text-ink dark:text-white">Scanning chords &amp; lyrics...</h3>
-      <p class="text-xs text-stone-500 dark:text-slate-400 leading-relaxed">
+      <h3 id="overlayTitle" class="font-bold text-base text-ink dark:text-white">Scanning chords &amp; lyrics...</h3>
+      <p id="overlayDesc" class="text-xs text-stone-500 dark:text-slate-400 leading-relaxed">
         Reading your music sheet and engraving Treble &amp; Bass staff notes aligned to every word.
       </p>
     </div>
@@ -245,10 +284,21 @@
         <h1 id="scoreTitleDisplay" class="font-serif text-2xl sm:text-3xl font-bold text-ink dark:text-slate-100 tracking-tight">
           Amazing Grace
         </h1>
-        <div class="mt-1.5 flex items-center justify-center gap-3 text-xs text-stone-500 dark:text-slate-400">
+        <div class="mt-1.5 flex items-center justify-center gap-3 text-xs text-stone-500 dark:text-slate-400 flex-wrap">
           <span id="scoreKeyDisplay" class="font-semibold text-indigo-700 dark:text-indigo-400">Key: G Major</span>
           <span>•</span>
           <span>Tap any chord to hear it</span>
+          <span>•</span>
+          <button id="playAlongToggleBtn" type="button" class="font-bold text-indigo-700 dark:text-indigo-400 hover:underline">
+            ▶ Play Along
+          </button>
+          <button id="loopToggleBtn" type="button" class="font-semibold text-stone-500 dark:text-slate-400 hover:underline">
+            Loop: Off
+          </button>
+          <label class="inline-flex items-center gap-1 font-semibold">
+            <span>BPM</span>
+            <input id="bpmInput" type="number" min="40" max="200" value="76" class="w-12 px-1 py-0.5 rounded bg-ivory dark:bg-slate-800 border border-stone-300 dark:border-slate-700 text-center text-ink dark:text-slate-100" />
+          </label>
         </div>
       </div>
 
@@ -462,6 +512,54 @@
     </div>
   </div>
 
+  <!-- MODAL 4: Listen & Transcribe Audio / YouTube URL -->
+  <div
+    id="audioModal"
+    class="hidden fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center"
+  >
+    <div class="bg-paper dark:bg-stageCard w-full max-w-lg rounded-t-3xl sm:rounded-2xl border border-stone-300 dark:border-slate-700 p-5 space-y-4 shadow-2xl" style="padding-bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));">
+      <div class="flex items-center justify-between pb-2 border-b border-stone-200 dark:border-slate-800">
+        <div>
+          <h2 class="font-bold text-lg text-ink dark:text-white">Listen &amp; Transcribe Piano</h2>
+          <p class="text-xs text-stone-500 dark:text-slate-400">Upload MP3/WAV/M4A for local analysis, or send a URL to your backend</p>
+        </div>
+        <button id="closeAudioModalBtn" type="button" class="p-2 rounded-xl text-stone-500 font-bold">✕</button>
+      </div>
+
+      <button
+        id="pickAudioFileBtn"
+        type="button"
+        class="w-full py-3 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm"
+      >
+        🎵 Upload Audio File (MP3, WAV, M4A)
+      </button>
+
+      <div class="space-y-2 pt-2 border-t border-stone-200 dark:border-slate-800">
+        <label for="youtubeUrlInput" class="block text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-slate-400">
+          YouTube / Audio URL (requires your own backend endpoint)
+        </label>
+        <div class="flex gap-2">
+          <input
+            id="youtubeUrlInput"
+            type="url"
+            placeholder="https://youtube.com/watch?v=..."
+            class="flex-1 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-stone-300 dark:border-slate-700 text-xs text-ink dark:text-white"
+          />
+          <button
+            id="importUrlBtn"
+            type="button"
+            class="px-3.5 py-2 rounded-xl text-xs font-bold bg-ivory dark:bg-slate-800 text-ink dark:text-white border border-stone-300 dark:border-slate-700"
+          >
+            Transcribe
+          </button>
+        </div>
+        <p class="text-[11px] text-stone-500 dark:text-slate-400">
+          Browser-only YouTube extraction is blocked by CORS/bot checks; wire <code>/api/transcribe-url</code> to a server running <code>yt-dlp</code> + Demucs + Basic Pitch.
+        </p>
+      </div>
+    </div>
+  </div>
+
   <script>
     /**
      * ============================================================================
@@ -615,7 +713,6 @@ Praise the [C]Lord, praise the [G]Lord, O my [C]soul`
     const LETTERS = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
     const NATURAL_SEMITONES = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 
-    // Preferred spellings for transposed pitch classes (friendly worship keys)
     const PC_SPELLINGS = [
       { letter: 'C', acc: '' },
       { letter: 'D', acc: 'b' },
@@ -704,9 +801,6 @@ Praise the [C]Lord, praise the [G]Lord, O my [C]soul`
       return { letter: spelled.letter, acc: spelled.acc, pc: newPc };
     }
 
-    /**
-     * Parses a chord symbol (with optional transposition) into Treble RH + Bass LH notes.
-     */
     function parseAndVoiceChord(rawSymbol, transposeSemitones = 0, clefMode = 'grand') {
       const cleaned = rawSymbol.trim().replace(/♯/g, '#').replace(/♭/g, 'b');
       const match = cleaned.match(/^([A-Ga-g])(#|b)?([^/]*)(?:\/([A-Ga-g])(#|b)?)?$/);
@@ -721,11 +815,9 @@ Praise the [C]Lord, praise the [G]Lord, O my [C]soul`
       const intervals = CHORD_QUALITIES[rawQuality] || CHORD_QUALITIES[rawQuality.toLowerCase()];
       if (!intervals) return null;
 
-      // Transpose Root
       const tRoot = transposePitchClass(origRootLetter, origRootAcc, transposeSemitones);
       const rootLetterIdx = LETTERS.indexOf(tRoot.letter);
 
-      // Build Right-Hand Treble Triad / 7th
       const trebleNotes = [];
       let prevMidi = -1;
 
@@ -737,7 +829,6 @@ Praise the [C]Lord, praise the [G]Lord, O my [C]soul`
         let candidate = buildSpelledNote(noteLetter, targetPc, octave);
 
         if (prevMidi === -1) {
-          // Place A/B roots in octave 3 so chords sit nicely inside Treble Staff
           if (tRoot.letter === 'A' || tRoot.letter === 'B') {
             octave = 3;
             candidate = buildSpelledNote(noteLetter, targetPc, octave);
@@ -752,7 +843,6 @@ Praise the [C]Lord, praise the [G]Lord, O my [C]soul`
         trebleNotes.push(candidate);
       });
 
-      // Transpose Bass (or use transposed root)
       const tBass = origBassLetter
         ? transposePitchClass(origBassLetter, origBassAcc, transposeSemitones)
         : tRoot;
@@ -778,6 +868,40 @@ Praise the [C]Lord, praise the [G]Lord, O my [C]soul`
       };
     }
 
+    function applySoloPianoVoicing(voiced, chordIndex, clefMode) {
+      if (!voiced || appState.arrangementMode !== 'solo') return voiced;
+      const treble = [...voiced.trebleNotes];
+      const bass = [...voiced.bassNotes];
+
+      if (clefMode === 'grand' && bass.length > 0) {
+        const rootBass = bass[0];
+        const fifthIdx = (LETTERS.indexOf(rootBass.letter) + 4) % 7;
+        const fifthLetter = LETTERS[fifthIdx];
+        const fifthOct = rootBass.octave + (chordIndex % 2 === 0 ? 1 : 0);
+        const fifthMidi = rootBass.midi + 7;
+        bass.push({
+          ...rootBass,
+          midi: fifthMidi,
+          octave: fifthOct,
+          letter: fifthLetter,
+          diatonicStep: fifthOct * 7 + fifthIdx,
+          accidentalSymbol: '',
+          name: fifthLetter
+        });
+      }
+
+      if (treble.length >= 2 && chordIndex % 2 === 1) {
+        const top = treble[treble.length - 1];
+        treble[treble.length - 1] = {
+          ...top,
+          midi: top.midi + 12,
+          octave: top.octave + 1,
+          diatonicStep: top.diatonicStep + 7
+        };
+      }
+
+      return { ...voiced, trebleNotes: treble, bassNotes: bass, allNotes: [...bass, ...treble] };
+    }
 
     /**
      * ============================================================================
@@ -843,11 +967,6 @@ Praise the [C]Lord, praise the [G]Lord, O my [C]soul`
       return chordMatches;
     }
 
-    /**
-     * Converts raw pasted text (either ChordPro `[G]Amazing [C]grace`,
-     * two-line `G       C\nAmazing grace`, or fragmented iPhone copy-paste)
-     * into clean normalized ChordPro lines.
-     */
     function normalizeToChordPro(rawText) {
       const cleanedText = rawText
         .replace(/\r\n/g, '\n')
@@ -867,7 +986,6 @@ Praise the [C]Lord, praise the [G]Lord, O my [C]soul`
           continue;
         }
 
-        // Normalize unbracketed section headers (e.g. "Verse 1:", "Chorus")
         if (isSectionHeaderLine(trimmed)) {
           const cleanLabel = trimmed.replace(/^\[|\]$/g, '').replace(/:$/, '').trim();
           output.push(`[${cleanLabel}]`);
@@ -880,7 +998,6 @@ Praise the [C]Lord, praise the [G]Lord, O my [C]soul`
         if (plainChord || bracketedChord) {
           const chordMatches = extractChordMatchesFromLine(line, bracketedChord);
 
-          // Look ahead for the paired lyric line (also bridging a single accidental blank line from iPhone paste)
           let lyricIdx = i + 1;
           if (
             lyricIdx < rawLines.length &&
@@ -907,7 +1024,6 @@ Praise the [C]Lord, praise the [G]Lord, O my [C]soul`
             if (chordMatches.length === 1 && chordMatches[0].col === 0) {
               merged = `[${chordMatches[0].chord}]${merged.trimStart()}`;
             } else {
-              // Insert from right to left so character indices stay aligned
               for (let c = chordMatches.length - 1; c >= 0; c--) {
                 const { chord, col } = chordMatches[c];
                 if (col >= merged.length) {
@@ -918,9 +1034,8 @@ Praise the [C]Lord, praise the [G]Lord, O my [C]soul`
               }
             }
             output.push(merged);
-            i = lyricIdx; // Skip consumed lyric line
+            i = lyricIdx;
           } else {
-            // Standalone instrumental chord line
             output.push(chordMatches.map((cm) => `[${cm.chord}]`).join('   '));
           }
         } else {
@@ -931,10 +1046,6 @@ Praise the [C]Lord, praise the [G]Lord, O my [C]soul`
       return output.join('\n');
     }
 
-    /**
-     * Parses a normalized ChordPro document into structured sections and lines.
-     * Each line contains an array of segments: { chord: string|null, text: string }
-     */
     function parseSongLines(chordProText) {
       const normalized = normalizeToChordPro(chordProText);
       const lines = normalized.split('\n');
@@ -944,14 +1055,12 @@ Praise the [C]Lord, praise the [G]Lord, O my [C]soul`
         const trimmed = rawLine.trim();
         if (!trimmed) return;
 
-        // Check if line is a section header like [Verse 1], [Chorus], [Bridge]
         const sectionMatch = trimmed.match(/^\[([^\]]+)\]$/);
         if (sectionMatch && !CHORD_TOKEN_REGEX.test(sectionMatch[1].trim())) {
           structured.push({ type: 'section', label: sectionMatch[1].trim() });
           return;
         }
 
-        // Parse inline [Chord]text segments
         const segments = [];
         const regex = /\[([^\]]+)\]/g;
         let lastIndex = 0;
@@ -971,7 +1080,6 @@ Praise the [C]Lord, praise the [G]Lord, O my [C]soul`
           if (CHORD_TOKEN_REGEX.test(token)) {
             segments.push({ chord: token, text: '' });
           } else {
-            // Inline non-chord bracketed note
             if (segments.length === 0) {
               segments.push({ chord: null, text: `[${token}]` });
             } else {
@@ -997,7 +1105,6 @@ Praise the [C]Lord, praise the [G]Lord, O my [C]soul`
 
       return structured;
     }
-
 
     /**
      * ============================================================================
@@ -1066,6 +1173,85 @@ Praise the [C]Lord, praise the [G]Lord, O my [C]soul`
 
     const pianoAudio = new ChapelPianoAudio();
 
+    /**
+     * ============================================================================
+     * 5B. AUDIO CHROMA CHORD TRANSCRIBER (LOCAL FILES)
+     * ============================================================================
+     */
+    const CHROMA_TEMPLATES = [
+      { suffix: '', pcs: [0, 4, 7] },
+      { suffix: 'm', pcs: [0, 3, 7] },
+      { suffix: 'sus2', pcs: [0, 2, 7] },
+      { suffix: 'sus4', pcs: [0, 5, 7] },
+      { suffix: '7', pcs: [0, 4, 7, 10] },
+      { suffix: 'm7', pcs: [0, 3, 7, 10] }
+    ];
+    const CHROMA_NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+
+    function estimateChroma(samples, sampleRate) {
+      const chroma = new Array(12).fill(0);
+      const step = Math.max(1, Math.floor(samples.length / 8));
+      for (let midi = 36; midi <= 83; midi++) {
+        const freq = 440 * Math.pow(2, (midi - 69) / 12);
+        const omega = (2 * Math.PI * freq) / sampleRate;
+        const coeff = 2 * Math.cos(omega);
+        let s0 = 0, s1 = 0, s2 = 0;
+        for (let i = 0; i < samples.length; i += step) {
+          s0 = samples[i] + coeff * s1 - s2;
+          s2 = s1;
+          s1 = s0;
+        }
+        const power = s1 * s1 + s2 * s2 - coeff * s1 * s2;
+        chroma[midi % 12] += Math.max(0, power);
+      }
+      return chroma;
+    }
+
+    function matchChordTemplate(chroma) {
+      let bestScore = -Infinity;
+      let bestSymbol = 'C';
+      for (let root = 0; root < 12; root++) {
+        for (const tpl of CHROMA_TEMPLATES) {
+          let score = 0;
+          for (let pc = 0; pc < 12; pc++) {
+            const inChord = tpl.pcs.some((iv) => (root + iv) % 12 === pc);
+            score += inChord ? chroma[pc] * 1.4 : -chroma[pc] * 0.35;
+          }
+          if (score > bestScore) {
+            bestScore = score;
+            bestSymbol = `${CHROMA_NAMES[root]}${tpl.suffix}`;
+          }
+        }
+      }
+      return bestSymbol;
+    }
+
+    async function transcribeAudioFileToChordPro(file, secondsPerChord = 2.0) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      const ctx = new AudioCtx();
+      const buffer = await ctx.decodeAudioData(await file.arrayBuffer());
+      const data = buffer.getChannelData(0);
+      const sr = buffer.sampleRate;
+      const winSamples = Math.max(sr, Math.floor(sr * secondsPerChord));
+
+      const chords = [];
+      for (let start = 0; start < data.length; start += winSamples) {
+        const slice = data.subarray(start, Math.min(data.length, start + winSamples));
+        const chroma = estimateChroma(slice, sr);
+        const best = matchChordTemplate(chroma);
+        if (!chords.length || chords[chords.length - 1] !== best) {
+          chords.push(best);
+        }
+      }
+      await ctx.close();
+
+      const lines = ['[Transcribed Audio]'];
+      for (let i = 0; i < chords.length; i += 4) {
+        const group = chords.slice(i, i + 4).map((c) => `[${c}]`).join('     ');
+        lines.push(group);
+      }
+      return lines.join('\n');
+    }
 
     /**
      * ============================================================================
@@ -1073,11 +1259,11 @@ Praise the [C]Lord, praise the [G]Lord, O my [C]soul`
      * ============================================================================
      */
     const ENGRAVE = {
-      lineGap: 8.5,          // Distance between staff lines (compact & crisp for phones)
-      halfStep: 4.25,        // Vertical distance per diatonic step
-      trebleTopY: 34,        // Top line of Treble Staff (F5 = step 38)
-      bassTopY: 96,          // Top line of Bass Staff (A3 = step 26)
-      clefMargin: 46         // Left space for brace + clefs
+      lineGap: 8.5,
+      halfStep: 4.25,
+      trebleTopY: 34,
+      bassTopY: 96,
+      clefMargin: 46
     };
 
     let _lyricMeasureCtx = null;
@@ -1098,10 +1284,6 @@ Praise the [C]Lord, praise the [G]Lord, O my [C]soul`
       }, 0);
     }
 
-    /**
-     * Auto-formats parsed music lines for the current iPhone/screen width so fragmented
-     * or single-chord-per-line pastes pack cleanly to fill the Grand Staff.
-     */
     function autoFormatForViewport(structured, availableWidth) {
       const usableWidth = Math.max(200, availableWidth - ENGRAVE.clefMargin - 4);
       const minColWidth = availableWidth < 640 ? 58 : 66;
@@ -1242,10 +1424,6 @@ Praise the [C]Lord, praise the [G]Lord, O my [C]soul`
       return svg;
     }
 
-    /**
-     * Splits a music line into balanced sub-lines if the phone screen is narrow so chords
-     * and words never crowd or overlap horizontally.
-     */
     function wrapSegmentsForWidth(segments, availableWidth) {
       const usableWidth = Math.max(200, availableWidth - ENGRAVE.clefMargin - 4);
       const minColWidth = availableWidth < 640 ? 58 : 66;
@@ -1255,12 +1433,10 @@ Praise the [C]Lord, praise the [G]Lord, O my [C]soul`
       const totalChords = segments.filter((s) => s.chord).length;
       const totalMeasuredWidth = measureSegmentsWidth(segments, baseFontSize);
 
-      // Fit on one full-width staff if chords and lyrics fit (allowing gentle font shrink)
       if (totalChords <= maxChordsPerRow && totalMeasuredWidth <= usableWidth * 1.18) {
         return [segments];
       }
 
-      // Balance wrapped rows so notes & words fill each staff cleanly
       const rowsByChords = Math.ceil(totalChords / maxChordsPerRow);
       const rowsByText = Math.ceil(totalMeasuredWidth / (usableWidth * 1.12));
       const targetRows = Math.max(rowsByChords, rowsByText, 2);
@@ -1272,7 +1448,7 @@ Praise the [C]Lord, praise the [G]Lord, O my [C]soul`
       let chordCount = 0;
       let rowWidth = 0;
 
-      segments.forEach((seg, idx) => {
+      segments.forEach((seg) => {
         const segW = Math.max(measureLyricWidth(seg.text || '', baseFontSize) + 4, seg.chord ? 44 : 10);
         const remainingRows = targetRows - rows.length;
         if (
@@ -1298,10 +1474,6 @@ Praise the [C]Lord, praise the [G]Lord, O my [C]soul`
       return rows;
     }
 
-    /**
-     * Renders one responsive system (SVG Grand/Treble Staff + aligned lyrics underneath),
-     * stretching notes and words all the way to the end of the staff.
-     */
     function renderSystemBlock(segments, containerWidth, clefMode, transposeSemitones, isDark, chordRegistry) {
       const isGrand = clefMode === 'grand';
       const svgWidth = Math.max(260, Math.floor(containerWidth));
@@ -1315,18 +1487,15 @@ Praise the [C]Lord, praise the [G]Lord, O my [C]soul`
       const trebleAccent = isDark ? '#818CF8' : '#3730A3';
       const bassAccent = isDark ? '#FBBF24' : '#B45309';
 
-      // Staff fills the full width from the clef margin to the right barline
       const startX = ENGRAVE.clefMargin;
       const endX = svgWidth - 4;
       const usableW = Math.max(160, endX - startX);
 
-      // Prepare segment text (trim trailing space on the last segment so it lands flush at endX)
       const segTexts = segments.map((seg, idx) => {
         const raw = seg.text || '';
         return idx === segments.length - 1 ? raw.trimEnd() : raw;
       });
 
-      // Auto-fit lyric font size if a dense mobile line needs slight tightening
       let fontSize = svgWidth < 640 ? 16 : 18;
       let textWidths = segTexts.map((t) => measureLyricWidth(t, fontSize));
 
@@ -1343,7 +1512,6 @@ Praise the [C]Lord, praise the [G]Lord, O my [C]soul`
         textWidths = segTexts.map((t) => measureLyricWidth(t, fontSize));
       }
 
-      // Position segments so first starts at startX and last reaches right to endX
       let positioned = [];
       if (segments.length === 1) {
         const seg = segments[0];
@@ -1410,7 +1578,6 @@ Praise the [C]Lord, praise the [G]Lord, O my [C]soul`
 
       let svg = `<svg width="100%" viewBox="0 0 ${svgWidth} ${svgHeight}" style="width: 100%; height: auto; display: block;" class="block overflow-visible select-none">`;
 
-      // System Left Barline & Grand Staff Curly Brace
       const sysTop = ENGRAVE.trebleTopY;
       const sysBottom = isGrand ? bassBottomY : trebleBottomY;
       svg += `<line x1="12" y1="${sysTop}" x2="12" y2="${sysBottom}" stroke="${inkColor}" stroke-width="1.6" />`;
@@ -1427,7 +1594,6 @@ Praise the [C]Lord, praise the [G]Lord, O my [C]soul`
         `;
       }
 
-      // 5 Staff Lines (Treble + optional Bass)
       for (let i = 0; i < 5; i++) {
         const ty = ENGRAVE.trebleTopY + i * ENGRAVE.lineGap;
         svg += `<line x1="12" y1="${ty}" x2="${endX}" y2="${ty}" stroke="${staffLineColor}" stroke-width="1" />`;
@@ -1438,29 +1604,27 @@ Praise the [C]Lord, praise the [G]Lord, O my [C]soul`
         }
       }
 
-      // Right End Barline
       svg += `<line x1="${endX}" y1="${sysTop}" x2="${endX}" y2="${sysBottom}" stroke="${staffLineColor}" stroke-width="1.2" />`;
 
-      // Clef Glyphs
       svg += `<text x="15" y="${trebleBottomY - 2}" font-family="serif" font-size="47" fill="${inkColor}">𝄞</text>`;
       if (isGrand) {
         svg += `<text x="16" y="${ENGRAVE.bassTopY + 27}" font-family="serif" font-size="35" fill="${inkColor}">𝄢</text>`;
       }
 
-      // Render Each Chord Stack Aligned Above Its Lyric Syllable
       positioned.forEach((seg) => {
         if (!seg.chord) return;
-        const voiced = parseAndVoiceChord(seg.chord, transposeSemitones, clefMode);
-        if (!voiced) return;
+        const baseVoiced = parseAndVoiceChord(seg.chord, transposeSemitones, clefMode);
+        if (!baseVoiced) return;
 
         const chordId = chordRegistry.length;
+        const voiced = applySoloPianoVoicing(baseVoiced, chordId, clefMode);
         chordRegistry.push(voiced);
 
         const cx = seg.noteCenterX;
+        const isActive = chordId === appState.activeChordIndex;
 
-        svg += `<g class="chord-tap-target" data-chord-id="${chordId}">`;
+        svg += `<g class="chord-tap-target${isActive ? ' is-active' : ''}" data-chord-id="${chordId}">`;
 
-        // Subtle tap highlight pill
         svg += `
           <rect
             class="chord-highlight-pill"
@@ -1469,12 +1633,11 @@ Praise the [C]Lord, praise the [G]Lord, O my [C]soul`
             width="36"
             height="${svgHeight - 6}"
             rx="8"
-            fill="${isDark ? 'rgba(129, 140, 248, 0.16)' : 'rgba(79, 70, 229, 0.10)'}"
-            opacity="0"
+            fill="${isDark ? 'rgba(129, 140, 248, 0.22)' : 'rgba(79, 70, 229, 0.14)'}"
+            opacity="${isActive ? '1' : '0'}"
           />
         `;
 
-        // Small Chord Symbol Label above Treble Staff
         svg += `
           <text
             x="${cx}"
@@ -1487,7 +1650,6 @@ Praise the [C]Lord, praise the [G]Lord, O my [C]soul`
           >${voiced.displaySymbol}</text>
         `;
 
-        // Treble Staff Notes
         const trebleLaid = layoutStaffNotes(voiced.trebleNotes, 'treble');
         svg += buildLedgerLines(trebleLaid, cx, 'treble', inkColor);
 
@@ -1505,7 +1667,6 @@ Praise the [C]Lord, praise the [G]Lord, O my [C]soul`
           }
         });
 
-        // Bass Staff Notes (if Grand Staff)
         if (isGrand && voiced.bassNotes.length > 0) {
           const bassLaid = layoutStaffNotes(voiced.bassNotes, 'bass');
           svg += buildLedgerLines(bassLaid, cx, 'bass', bassAccent);
@@ -1530,7 +1691,6 @@ Praise the [C]Lord, praise the [G]Lord, O my [C]soul`
 
       svg += `</svg>`;
 
-      // Aligned Lyric Strip Directly Underneath the Bass Staff
       const rightEdgePct = ((svgWidth - (endX - 4)) / svgWidth) * 100;
       let lyricHtml = `<div class="relative w-full h-7 mt-0.5 select-text overflow-hidden">`;
       positioned.forEach((seg) => {
@@ -1556,7 +1716,6 @@ Praise the [C]Lord, praise the [G]Lord, O my [C]soul`
       `;
     }
 
-
     /**
      * ============================================================================
      * 7. GEMINI MULTIMODAL VISION PHOTO / SCREENSHOT SCANNER
@@ -1564,10 +1723,11 @@ Praise the [C]Lord, praise the [G]Lord, O my [C]soul`
      */
     async function scanImageWithGemini(file) {
       const overlay = document.getElementById('scanningOverlay');
+      document.getElementById('overlayTitle').textContent = 'Scanning chords & lyrics...';
+      document.getElementById('overlayDesc').textContent = 'Reading your music sheet and engraving Treble & Bass staff notes aligned to every word.';
       overlay.classList.remove('hidden');
 
       try {
-        // Resize & compress image client-side so mobile camera photos upload fast
         const base64Image = await resizeImageToBase64(file, 1400);
 
         const prompt = `You are a church music transcription assistant. Examine this image of a worship song chord chart, printed bulletin, handwritten sheet, or screenshot.
@@ -1602,7 +1762,6 @@ Respond ONLY with valid JSON matching this exact schema:
         const apiKey = '';
         const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
 
-        // Exponential backoff fetch
         let response = null;
         const delays = [1000, 2000, 4000];
         for (let attempt = 0; attempt <= delays.length; attempt++) {
@@ -1682,10 +1841,9 @@ Respond ONLY with valid JSON matching this exact schema:
       });
     }
 
-
     /**
      * ============================================================================
-     * 8. APPLICATION STATE, STORAGE, AUTO-SCROLL & UI HANDLERS
+     * 8. APPLICATION STATE, STORAGE, PLAY-ALONG, AUTO-SCROLL & UI HANDLERS
      * ============================================================================
      */
     const STORAGE_KEY = 'chapelkeys_songs_v1';
@@ -1693,13 +1851,20 @@ Respond ONLY with valid JSON matching this exact schema:
     const appState = {
       songs: [],
       activeSongId: 'amazing-grace',
-      clefMode: 'grand', // 'grand' | 'treble'
+      clefMode: 'grand',
+      arrangementMode: 'chords',
       transpose: 0,
       isDark: false,
       autoScrollActive: false,
-      scrollSpeed: 100, // pixels per second
+      scrollSpeed: 100,
       scrollRafId: null,
-      chordRegistry: []
+      chordRegistry: [],
+      audioEl: null,
+      isPlayingSong: false,
+      loopSong: false,
+      bpm: 76,
+      activeChordIndex: -1,
+      playTimerId: null
     };
 
     function loadSongsFromStorage() {
@@ -1774,7 +1939,8 @@ Respond ONLY with valid JSON matching this exact schema:
 
       const structured = autoFormatForViewport(parseSongLines(song.content), availableWidth);
       const detectedKey = detectInitialKey(structured, appState.transpose);
-      document.getElementById('scoreKeyDisplay').textContent = `Starting Chord / Key: ${detectedKey}`;
+      const modeLabel = appState.arrangementMode === 'solo' ? ' · Solo Piano' : '';
+      document.getElementById('scoreKeyDisplay').textContent = `Starting Chord / Key: ${detectedKey}${modeLabel}`;
 
       appState.chordRegistry = [];
       let html = '';
@@ -1813,7 +1979,6 @@ Respond ONLY with valid JSON matching this exact schema:
 
       container.innerHTML = html;
 
-      // Attach tap-to-hear chord listeners
       container.querySelectorAll('.chord-tap-target').forEach((el) => {
         el.addEventListener('click', () => {
           const idx = Number(el.getAttribute('data-chord-id'));
@@ -1823,6 +1988,67 @@ Respond ONLY with valid JSON matching this exact schema:
           }
         });
       });
+    }
+
+    function stopPlayAlong() {
+      appState.isPlayingSong = false;
+      if (appState.playTimerId) {
+        clearInterval(appState.playTimerId);
+        appState.playTimerId = null;
+      }
+      if (appState.audioEl) {
+        appState.audioEl.pause();
+      }
+      appState.activeChordIndex = -1;
+      const btn = document.getElementById('playAlongToggleBtn');
+      if (btn) btn.textContent = '▶ Play Along';
+      renderFullScore();
+    }
+
+    function startPlayAlong() {
+      const song = getActiveSong();
+      if (!song || appState.chordRegistry.length === 0) return;
+
+      stopPlayAlong();
+      appState.isPlayingSong = true;
+      const btn = document.getElementById('playAlongToggleBtn');
+      if (btn) btn.textContent = '⏸ Stop';
+
+      if (song.audioUrl) {
+        if (!appState.audioEl || appState.audioEl.src !== song.audioUrl) {
+          appState.audioEl = new Audio(song.audioUrl);
+        }
+        appState.audioEl.loop = appState.loopSong;
+        appState.audioEl.play().catch(() => {});
+      }
+
+      const beatMs = Math.max(250, Math.round((60 / Math.max(40, appState.bpm)) * 1000 * 2));
+      let idx = 0;
+
+      const tick = () => {
+        if (!appState.isPlayingSong) return;
+        if (idx >= appState.chordRegistry.length) {
+          if (appState.loopSong) {
+            idx = 0;
+          } else {
+            stopPlayAlong();
+            return;
+          }
+        }
+        appState.activeChordIndex = idx;
+        renderFullScore();
+        if (!song.audioUrl) {
+          pianoAudio.playChord(appState.chordRegistry[idx].allNotes, Math.min(1.5, beatMs / 1000));
+        }
+        const activeEl = document.querySelector(`.chord-tap-target[data-chord-id="${idx}"]`);
+        if (activeEl) {
+          activeEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        idx += 1;
+      };
+
+      tick();
+      appState.playTimerId = setInterval(tick, beatMs);
     }
 
     function renderSetlistModal() {
@@ -1849,6 +2075,7 @@ Respond ONLY with valid JSON matching this exact schema:
           appState.activeSongId = song.id;
           appState.transpose = 0;
           stopAutoScroll();
+          stopPlayAlong();
           window.scrollTo({ top: 0, behavior: 'smooth' });
           renderFullScore();
           document.getElementById('setlistModal').classList.add('hidden');
@@ -1879,7 +2106,6 @@ Respond ONLY with valid JSON matching this exact schema:
       });
     }
 
-    // Smooth Hands-Free Teleprompter Auto-Scroll
     function startAutoScroll() {
       if (appState.autoScrollActive) return;
       appState.autoScrollActive = true;
@@ -1934,13 +2160,11 @@ Respond ONLY with valid JSON matching this exact schema:
       loadSongsFromStorage();
       renderFullScore();
 
-      // Re-flow lines cleanly once web fonts & full layout settle on iPhone Safari
       if (document.fonts && document.fonts.ready) {
         document.fonts.ready.then(() => renderFullScore());
       }
       window.addEventListener('load', () => renderFullScore());
 
-      // Re-flow lines cleanly on phone rotation or viewport resize
       let resizeTimeout;
       let lastRenderedWidth = Math.floor(document.getElementById('verticalScoreContainer').getBoundingClientRect().width);
       const scheduleReflow = () => {
@@ -1978,6 +2202,118 @@ Respond ONLY with valid JSON matching this exact schema:
         const file = e.target.files?.[0];
         if (file) {
           scanImageWithGemini(file);
+        }
+      });
+
+      // Audio / YouTube Modal & Transcription
+      const audioInput = document.getElementById('audioFileInput');
+      document.getElementById('openAudioModalBtn').addEventListener('click', () => {
+        stopAutoScroll();
+        document.getElementById('audioModal').classList.remove('hidden');
+      });
+      document.getElementById('closeAudioModalBtn').addEventListener('click', () => {
+        document.getElementById('audioModal').classList.add('hidden');
+      });
+      document.getElementById('pickAudioFileBtn').addEventListener('click', () => {
+        document.getElementById('audioModal').classList.add('hidden');
+        audioInput.click();
+      });
+
+      audioInput.addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const overlay = document.getElementById('scanningOverlay');
+        document.getElementById('overlayTitle').textContent = 'Transcribing audio chords...';
+        document.getElementById('overlayDesc').textContent = 'Analyzing harmonic windows and engraving Grand Staff chords.';
+        overlay.classList.remove('hidden');
+        try {
+          const chordPro = await transcribeAudioFileToChordPro(file, 2.0);
+          const audioUrl = URL.createObjectURL(file);
+          const title = file.name.replace(/\.[^.]+$/, '');
+          const newSong = {
+            id: `audio-${Date.now()}`,
+            title,
+            content: chordPro,
+            audioUrl
+          };
+          appState.songs.unshift(newSong);
+          appState.activeSongId = newSong.id;
+          appState.transpose = 0;
+          saveSongsToStorage();
+          renderFullScore();
+          showBanner(`Transcribed "${title}" from audio!`, 'success');
+        } catch (err) {
+          showBanner('Could not decode audio file for transcription.', 'error');
+        } finally {
+          overlay.classList.add('hidden');
+          audioInput.value = '';
+        }
+      });
+
+      document.getElementById('importUrlBtn').addEventListener('click', async () => {
+        const url = document.getElementById('youtubeUrlInput').value.trim();
+        if (!url) {
+          showBanner('Enter a YouTube or audio URL first.', 'error');
+          return;
+        }
+        document.getElementById('audioModal').classList.add('hidden');
+        const overlay = document.getElementById('scanningOverlay');
+        document.getElementById('overlayTitle').textContent = 'Requesting URL transcription...';
+        document.getElementById('overlayDesc').textContent = 'Sending URL to /api/transcribe-url for stem & MIDI processing.';
+        overlay.classList.remove('hidden');
+        try {
+          const res = await fetch('/api/transcribe-url', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ url })
+          });
+          if (!res.ok) throw new Error('Backend /api/transcribe-url not configured.');
+          const data = await res.json();
+          const newSong = {
+            id: `url-${Date.now()}`,
+            title: (data.title || 'Transcribed Track').trim(),
+            content: (data.chordPro || '[C]   [G]   [Am]   [F]').trim()
+          };
+          if (data.bpm) {
+            appState.bpm = Number(data.bpm) || appState.bpm;
+            document.getElementById('bpmInput').value = appState.bpm;
+          }
+          appState.songs.unshift(newSong);
+          appState.activeSongId = newSong.id;
+          appState.transpose = 0;
+          saveSongsToStorage();
+          renderFullScore();
+          showBanner(`Transcribed "${newSong.title}"!`, 'success');
+        } catch (err) {
+          showBanner(err.message || 'URL transcription requires your own backend.', 'error');
+        } finally {
+          overlay.classList.add('hidden');
+        }
+      });
+
+      // Play-Along & Loop & BPM
+      document.getElementById('playAlongToggleBtn').addEventListener('click', () => {
+        if (appState.isPlayingSong) {
+          stopPlayAlong();
+        } else {
+          startPlayAlong();
+        }
+      });
+
+      document.getElementById('loopToggleBtn').addEventListener('click', () => {
+        appState.loopSong = !appState.loopSong;
+        document.getElementById('loopToggleBtn').textContent = appState.loopSong ? 'Loop: On' : 'Loop: Off';
+        if (appState.audioEl) {
+          appState.audioEl.loop = appState.loopSong;
+        }
+      });
+
+      document.getElementById('bpmInput').addEventListener('change', (e) => {
+        const val = Math.min(200, Math.max(40, Number(e.target.value) || 76));
+        appState.bpm = val;
+        e.target.value = val;
+        if (appState.isPlayingSong) {
+          startPlayAlong();
         }
       });
 
@@ -2056,6 +2392,18 @@ Respond ONLY with valid JSON matching this exact schema:
           });
           btn.className = 'clef-toggle-btn px-2.5 py-1 rounded-md text-[11px] font-bold bg-paper dark:bg-slate-700 text-ink dark:text-white shadow-sm transition';
           appState.clefMode = btn.dataset.clef;
+          renderFullScore();
+        });
+      });
+
+      // Chords vs Solo Piano Arrangement Toggle
+      document.querySelectorAll('.arrangement-toggle-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.arrangement-toggle-btn').forEach((b) => {
+            b.className = 'arrangement-toggle-btn px-2.5 py-1 rounded-md text-[11px] font-bold text-stone-600 dark:text-slate-400 transition';
+          });
+          btn.className = 'arrangement-toggle-btn px-2.5 py-1 rounded-md text-[11px] font-bold bg-paper dark:bg-slate-700 text-ink dark:text-white shadow-sm transition';
+          appState.arrangementMode = btn.dataset.arrangement;
           renderFullScore();
         });
       });
